@@ -1,1 +1,8 @@
-{"apkUrl":"https://github.com/elnazer4/offers-updates/releases/download/v2.4.0/app-release.apk","minSupportedCode":0,"notes":"تحديث جديد: وضع المذاكرة بنقاط، وتعديل وحذف الرسائل، والتحديث من داخل التطبيق — التطبيق دلوقتي بيفحص وجود نسخ أحدث وينزّلها ويثبّتها من جوه التطبيق.","sha256":"b068999b7fc0c2aebd8a6fc79cdb07c006a006c07653a1a9d60be7e17f070c7f","versionCode":12,"versionName":"2.4.0"}
+{
+  "versionName": "2.5.0",
+  "versionCode": 13,
+  "apkUrl": "https://github.com/elnazer4/offers-updates/releases/download/v2.5.0/app-release.apk",
+  "sha256": "8897177c6240e89086efeb2686b695c3a1c1bc92c90178aa3bc41ca298de55d4",
+  "notes": "تحديث 2.5.0: أنيميشن للرسايل والريأكشن واحتفال الفوز بتحدي المذاكرة، إرسال أي ملف لحد 600 كيلوبايت، شاشة رئيسية محسّنة، الحالة اتنقلت للمزيد ← الحساب، و6 ثيمات ألوان من الإعدادات.",
+  "minSupportedCode": 0
+}
