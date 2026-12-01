@@ -1,8 +1,1 @@
-{
-  "versionName": "2.5.0",
-  "versionCode": 13,
-  "apkUrl": "https://github.com/elnazer4/offers-updates/releases/download/v2.5.0/app-release.apk",
-  "sha256": "8897177c6240e89086efeb2686b695c3a1c1bc92c90178aa3bc41ca298de55d4",
-  "notes": "تحديث 2.5.0: أنيميشن للرسايل والريأكشن واحتفال الفوز بتحدي المذاكرة، إرسال أي ملف لحد 600 كيلوبايت، شاشة رئيسية محسّنة، الحالة اتنقلت للمزيد ← الحساب، و6 ثيمات ألوان من الإعدادات.",
-  "minSupportedCode": 0
-}
+{"apkUrl":"https://github.com/elnazer4/offers-updates/releases/download/v2.6.0/app-release.apk","minSupportedCode":0,"notes":"تحديث 2.6.0: التحديث بالفرق (التحديثات الجاية هتنزل باتش صغير بدل الملف الكامل)، انيميشن إيموجي يملأ الشاشة بالضغطة المطوّلة على الرياكشن، وزر + للحالة في أعلى الشات.","sha256":"14cb2f64850ef940586fbcc8ca87f9743345c05da7fdaea1c5e594118d2f3d8c","updateCodeSha256":"4467c27bc5f5eed5b7e05195cb0f7c08c1a3b52e83d4ae149efadac1ee6bbbae","versionCode":14,"versionName":"2.6.0"}
