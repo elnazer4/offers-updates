@@ -1,0 +1,23 @@
+name: Upload 3.2.4 release assets
+on:
+  push:
+    paths:
+      - 'assets-ready.txt'
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble APK
+        run: |
+          cat apk-3.2.4.part-* > app-release.apk
+          ls -l app-release.apk
+          test "$(sha256sum app-release.apk | cut -d' ' -f1)" = "183b46de76c5572c2bf50e5246d0928f0882bed45abc7e1419f3ce0664fc05af"
+      - name: Upload assets to release v3.2.4
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload v3.2.4 app-release.apk --clobber
+          gh release view v3.2.4 --json assets --jq '.assets[] | .name + " " + (.size | tostring)'
