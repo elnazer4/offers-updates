@@ -1,0 +1,28 @@
+name: Upload 3.2.5 release assets
+on:
+  push:
+    paths:
+      - 'assets-ready.txt'
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reassemble APK
+        run: |
+          cat apk-3.2.5.part-* > app-release.apk
+          ls -l app-release.apk
+          test "$(sha256sum app-release.apk | cut -d' ' -f1)" = "c75278be6c4135e1e36fc4013aca50e8cd77c5b79c48565775512bf5c988263f"
+      - name: Reassemble patch
+        run: |
+          cat patch-3.2.5.part-* > offers-3.2.4-to-3.2.5.patch
+          ls -l offers-3.2.4-to-3.2.5.patch
+          test "$(sha256sum offers-3.2.4-to-3.2.5.patch | cut -d' ' -f1)" = "74e0ee162654aaa7d2a05fd8fd27c052882c129cfb9ee57c4befead55ef7c36c"
+      - name: Upload assets to release v3.2.5
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload v3.2.5 app-release.apk offers-3.2.4-to-3.2.5.patch --clobber
+          gh release view v3.2.5 --json assets --jq '.assets[] | .name + " " + (.size | tostring)'
