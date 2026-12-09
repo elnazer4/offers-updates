@@ -1,0 +1,169 @@
+name: Build APK
+
+on:
+  push:
+    branches:
+      - '**'
+    tags:
+      - 'v*'
+    paths:
+      - 'offers_src.zip'
+      - 'google-services.json'
+      - 'worker_url.txt'
+      - 'release_notes.txt'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Free disk space (3.2.3 source is ~1 GB; runner disk is tight)
+        uses: jlumbroso/free-disk-space@main
+        with:
+          tool-cache: false
+          android: false
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: 'stable'
+          cache: true
+
+      - name: Resolve version from tag
+        id: ver
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            CORE="${TAG#v}"
+            NAME="${CORE%%+*}"
+            NUM="${CORE##*+}"
+            if [[ "$NUM" == "$CORE" ]]; then NUM="${{ github.run_number }}"; fi
+            echo "is_release=true" >> "$GITHUB_OUTPUT"
+            echo "build_name=$NAME" >> "$GITHUB_OUTPUT"
+            echo "build_number=$NUM" >> "$GITHUB_OUTPUT"
+            echo "Release build: name=$NAME number=$NUM"
+          else
+            echo "is_release=false" >> "$GITHUB_OUTPUT"
+            echo "Branch build (artifact only)"
+          fi
+
+      - name: Reassemble split source zip
+        run: |
+          # 3.3.0: 18 parts
+          cat offers_src.zip.00 offers_src.zip.01 offers_src.zip.02 offers_src.zip.03 offers_src.zip.04 offers_src.zip.05 offers_src.zip.06 offers_src.zip.07 offers_src.zip.08 offers_src.zip.09 offers_src.zip.10 offers_src.zip.11 offers_src.zip.12 offers_src.zip.13 offers_src.zip.14 offers_src.zip.15 offers_src.zip.16 offers_src.zip.17 > offers_src.zip
+          ls -la offers_src.zip
+
+      - name: Unzip project source
+        run: |
+          mkdir -p src
+          unzip -o offers_src.zip -d src
+          ls src
+
+      - name: Delete source zip and parts (free ~2 GB for the build)
+        run: |
+          rm -f offers_src.zip offers_src.zip.*
+          df -h .
+
+      - name: Inject google-services.json and worker URL
+        run: |
+          cp google-services.json src/android/app/google-services.json
+          WORKER_URL=$(tr -d '[:space:]' < worker_url.txt)
+          echo "Worker URL: $WORKER_URL"
+          python3 - "$WORKER_URL" << 'PYEOF'
+          import re, sys
+          url = sys.argv[1]
+          path = 'src/lib/core/constants.dart'
+          with open(path, encoding='utf-8') as f:
+              content = f.read()
+          new_content, n = re.subn(
+              r"static const String workerUrl = '[^']*';",
+              "static const String workerUrl = '%s';" % url,
+              content,
+          )
+          if n != 1:
+              raise SystemExit('workerUrl line not found in constants.dart')
+          with open(path, 'w', encoding='utf-8') as f:
+              f.write(new_content)
+          print('workerUrl updated')
+          PYEOF
+
+      - name: Get dependencies
+        working-directory: src
+        run: flutter pub get
+
+      - name: Analyze (fail on errors only)
+        working-directory: src
+        run: flutter analyze --no-fatal-warnings --no-fatal-infos
+
+      - name: Write release keystore and signing properties
+        run: |
+          echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > src/android/app/offers-release.jks
+          cat > src/android/key.properties << 'EOF'
+          storePassword=${{ secrets.KEYSTORE_PASSWORD }}
+          keyPassword=${{ secrets.KEY_PASSWORD }}
+          keyAlias=${{ secrets.KEY_ALIAS }}
+          storeFile=offers-release.jks
+          EOF
+
+      - name: Build release APK (branch)
+        if: steps.ver.outputs.is_release != 'true'
+        working-directory: src
+        run: flutter build apk --release
+
+      - name: Build release APK (tag, versioned)
+        if: steps.ver.outputs.is_release == 'true'
+        working-directory: src
+        run: flutter build apk --release --build-name=${{ steps.ver.outputs.build_name }} --build-number=${{ steps.ver.outputs.build_number }}
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: offers-apk
+          path: src/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Prepare release assets
+        if: steps.ver.outputs.is_release == 'true'
+        run: |
+          cd src/build/app/outputs/flutter-apk
+          sha256sum app-release.apk | awk '{print $1}' > app-release.apk.sha256
+          cat app-release.apk.sha256
+          if [ -f "$GITHUB_WORKSPACE/release_notes.txt" ]; then
+            cp "$GITHUB_WORKSPACE/release_notes.txt" "$GITHUB_WORKSPACE/release_body.md"
+          else
+            printf 'تحديث جديد لتطبيق عروض.\nإصلاحات وتحسينات عامة.\n' > "$GITHUB_WORKSPACE/release_body.md"
+          fi
+          printf '\nversionCode: %s\n' "${{ steps.ver.outputs.build_number }}" >> "$GITHUB_WORKSPACE/release_body.md"
+          cat "$GITHUB_WORKSPACE/release_body.md"
+
+      - name: Create GitHub Release
+        if: steps.ver.outputs.is_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body_path: release_body.md
+          draft: false
+          prerelease: false
+          files: |
+            src/build/app/outputs/flutter-apk/app-release.apk
+            src/build/app/outputs/flutter-apk/app-release.apk.sha256
