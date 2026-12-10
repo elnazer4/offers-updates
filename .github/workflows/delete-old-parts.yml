@@ -1,0 +1,34 @@
+name: Delete old APK parts
+
+# The repo root holds 5+ GB of old APK/patch part files, which breaks
+# the built-in GitHub Pages deployment (1 GB artifact limit). The old
+# parts are dead weight: every version's APK is already uploaded as a
+# release asset, and the parts stay recoverable in git history.
+# This workflow deletes ONLY old-version artifacts in ONE commit and
+# keeps the current 3.3.0 parts, latest.json, index.html and workflows.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete old part files and push
+        run: |
+          git config user.name "mymuseassistant4444-rgb"
+          git config user.email "mymuseassistant4444@gmail.com"
+          rm -f apk-3.1.1.part-* apk-3.2.0.part-* apk-3.2.2.part-* apk-3.2.3.part-* apk-3.2.4.part-* apk-3.2.5.part-* patch-3.1.1.part-* patch-3.2.0.part-* patch-3.2.2.part-* patch-3.2.5.part-* app-release-2.8.1.patch app-release-2.9.0.patch app-release-3.0.0.patch app-release-3.0.1.patch
+          echo "deleted files:"
+          git status --short | wc -l
+          git add -A
+          git commit -m "Cleanup: remove old APK/patch parts (repo over Pages 1 GB limit)"
+          git push origin HEAD:main
+          echo "repo size after cleanup:"
+          du -sh .
+          echo "remaining apk parts:"
+          ls apk-*.part-* | wc -l
