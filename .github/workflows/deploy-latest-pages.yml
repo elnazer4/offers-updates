@@ -35,6 +35,7 @@ jobs:
         run: |
           mkdir -p _site
           cp latest.json _site/latest.json
+          cp index.html _site/index.html
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
