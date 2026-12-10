@@ -1,0 +1,44 @@
+name: Deploy latest.json to Pages
+
+# The built-in "pages build and deployment" workflow deploys the whole
+# repo root (5+ GB of old APK part files) and fails: the Pages artifact
+# limit is 1 GB. The app only reads latest.json, so this workflow
+# deploys ONLY that file. It runs whenever latest.json changes, or
+# manually. The built-in workflow still runs (and fails) on pushes —
+# a failed deployment never replaces the live site, so the site keeps
+# serving this minimal deployment.
+
+on:
+  push:
+    paths:
+      - 'latest.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare site
+        run: |
+          mkdir -p _site
+          cp latest.json _site/latest.json
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
