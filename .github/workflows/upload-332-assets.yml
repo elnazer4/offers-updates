@@ -1,0 +1,50 @@
+name: Upload 3.3.2 release assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      APK_SHA256: fa4f5b4f9586aee21d0c117769ed28ec6f7c5bff92bcb51a115239c60332ca03
+      PATCH_SHA256: 7b8a55f97a5a2db7be0343c965ff066c03720983b72f1f215ce87ffcecbcbd20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reassemble and verify APK
+        run: |
+          cat apk-3.3.2.part-* > app-release.apk
+          ls -l app-release.apk
+          test "$(sha256sum app-release.apk | cut -d' ' -f1)" = "$APK_SHA256"
+          cat delta-3.3.0-to-3.3.2.patch.part-* > delta-3.3.0-to-3.3.2.patch
+          if [ -f delta-3.3.0-to-3.3.2.patch ]; then
+            ls -l delta-3.3.0-to-3.3.2.patch
+            test -n "$PATCH_SHA256"
+            test "$(sha256sum delta-3.3.0-to-3.3.2.patch | cut -d' ' -f1)" = "$PATCH_SHA256"
+          fi
+
+      - name: Create release if needed and upload assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view v3.3.2 >/dev/null 2>&1; then
+            gh release create v3.3.2 \
+              --title "v3.3.2" \
+              --notes "تحديث 3.3.2 لتطبيق عروض
+          
+          - الجرنال الجديد بشكل جرنال قديم: أخبار أكتر، تعليقات على الأخبار، مشاركة الخبر في الشات، وشراء عدد اليوم بنقطتين
+          - القايمة المشتركة بين الموبايلين، ألبوم الصور، وخلفيات للشات
+          - الدولاب: تصميمات لبس نهاري وبيجامات لسكر وفراولة، ألوان البيجاما، والمزامنة بين الموبايلين
+          - حركات النوم: التقلّب أثناء النوم والقيام لشرب الماية
+          - إلغاء الفاصل بين الشخصيات، والشخصيات بتتمايل مع ميل الموبايل (الجيروسكوب)"
+          fi
+          gh release upload v3.3.2 app-release.apk --clobber
+          if [ -f delta-3.3.0-to-3.3.2.patch ]; then
+            gh release upload v3.3.2 delta-3.3.0-to-3.3.2.patch --clobber
+          fi
+          gh release view v3.3.2 --json url,assets \
+            --jq '{url: .url, assets: [.assets[] | {name, size, url}]}'
