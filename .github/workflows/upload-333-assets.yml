@@ -1,0 +1,51 @@
+name: Upload 3.3.3 release assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      APK_SHA256: "373ffc4a7daeabc2a307baab7cef7086d6c5d16163ab347afa026b646b21cd5b"
+      PATCH_SHA256: "189a09f9f0fdbbf0441e78d82ded8709322fd4b93e25c0f7c114af6e5285ab50"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reassemble and verify APK
+        run: |
+          cat apk-3.3.3.part-* > app-release.apk
+          ls -l app-release.apk
+          test "$(sha256sum app-release.apk | cut -d' ' -f1)" = "$APK_SHA256"
+          if ls delta-3.3.2-to-3.3.3.patch.part-* >/dev/null 2>&1; then
+            cat delta-3.3.2-to-3.3.3.patch.part-* > delta-3.3.2-to-3.3.3.patch
+          fi
+          if [ -f delta-3.3.2-to-3.3.3.patch ]; then
+            ls -l delta-3.3.2-to-3.3.3.patch
+            test -n "$PATCH_SHA256"
+            test "$(sha256sum delta-3.3.2-to-3.3.3.patch | cut -d' ' -f1)" = "$PATCH_SHA256"
+          fi
+
+      - name: Create release if needed and upload assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view v3.3.3 >/dev/null 2>&1; then
+            gh release create v3.3.3 \
+              --title "v3.3.3" \
+              --notes "تحديث 3.3.3 لتطبيق عروض
+
+          - قسم الألعاب الجديد بدل المتجر: لعبة الذاكرة، حجر ورقة مقص، صيد الوردات، سباق النقط، ارسم وخمن، وحديقة الورد
+          - تنظيم صفحة المزيد في أقسام، والمتجر اتنقل جواها
+          - الجيروسكوب بقى ممكن يحرك سكر وفراولة فعليًا مع ميل الموبايل (من الإعدادات)
+          - إزالة لعبة البازل نهائيًا"
+          fi
+          gh release upload v3.3.3 app-release.apk --clobber
+          if [ -f delta-3.3.2-to-3.3.3.patch ]; then
+            gh release upload v3.3.3 delta-3.3.2-to-3.3.3.patch --clobber
+          fi
+          gh release view v3.3.3 --json url,assets \
+            --jq '{url: .url, assets: [.assets[] | {name, size, url}]}'
