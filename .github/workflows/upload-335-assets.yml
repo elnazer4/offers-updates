@@ -1,0 +1,51 @@
+name: Upload 3.3.5 release assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      APK_SHA256: "9a8d328ce7370842f2faece8da2865fb51a4a89636a8ea8aec3c3dd496571363"
+      PATCH_SHA256: "8c2f47d1a272779482f21102b3c6d1d491f596e51a639ee6f731c27c5b74d099"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reassemble and verify APK
+        run: |
+          cat apk-3.3.5.part-* > app-release.apk
+          ls -l app-release.apk
+          test "$(sha256sum app-release.apk | cut -d' ' -f1)" = "$APK_SHA256"
+          if ls delta-3.3.4-to-3.3.5.patch.part-* >/dev/null 2>&1; then
+            cat delta-3.3.4-to-3.3.5.patch.part-* > delta-3.3.4-to-3.3.5.patch
+          fi
+          if [ -f delta-3.3.4-to-3.3.5.patch ]; then
+            ls -l delta-3.3.4-to-3.3.5.patch
+            test -n "$PATCH_SHA256"
+            test "$(sha256sum delta-3.3.4-to-3.3.5.patch | cut -d' ' -f1)" = "$PATCH_SHA256"
+          fi
+
+      - name: Create release if needed and upload assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view v3.3.5 >/dev/null 2>&1; then
+            gh release create v3.3.5 \
+              --title "v3.3.5" \
+              --notes "تحديث 3.3.5 لتطبيق عروض
+
+          - إصلاح شكل المزرعة: الأرض منظمة ومالية الشاشة وحواليها عشب وترعة وبحيرة وبير وشجر، من غير فراغ
+          - أزرار زي ألعاب المزرعة: كبسولة نقط فوق، عربة وشنطة، وشريط أدوات تحت (فاس وبذور وماية وسلة)
+          - سكر بقى باين وكبير وهو بيحرث، وفراولة جنبه بالصينية
+          - الليل بقى أجمل: قمر ونجوم ونور فوانيس وشبابيك منورة ويراعات، وسكر وفراولة بيناموا بالبيجامة والشغل بيكمل لوحده"
+          fi
+          gh release upload v3.3.5 app-release.apk --clobber
+          if [ -f delta-3.3.4-to-3.3.5.patch ]; then
+            gh release upload v3.3.5 delta-3.3.4-to-3.3.5.patch --clobber
+          fi
+          gh release view v3.3.5 --json url,assets \
+            --jq '{url: .url, assets: [.assets[] | {name, size, url}]}'
