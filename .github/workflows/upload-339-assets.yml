@@ -1,0 +1,49 @@
+name: Upload 3.3.9 release assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      APK_SHA256: "625cc94202b8dba1edc3b7ae7a0a10990d5f930b854692dbd651e4b353386a11"
+      PATCH_SHA256: "33f9fb54bcedbcceaa721f5e8bb2559f1957fcd6ec780b795afb1f389db3e79e"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reassemble and verify APK
+        run: |
+          cat apk-3.3.9.part-* > app-release.apk
+          ls -l app-release.apk
+          test "$(sha256sum app-release.apk | cut -d' ' -f1)" = "$APK_SHA256"
+          if ls delta-3.3.8-to-3.3.9.patch.part-* >/dev/null 2>&1; then
+            cat delta-3.3.8-to-3.3.9.patch.part-* > delta-3.3.8-to-3.3.9.patch
+          fi
+          if [ -f delta-3.3.8-to-3.3.9.patch ]; then
+            ls -l delta-3.3.8-to-3.3.9.patch
+            test -n "$PATCH_SHA256"
+            test "$(sha256sum delta-3.3.8-to-3.3.9.patch | cut -d' ' -f1)" = "$PATCH_SHA256"
+          fi
+
+      - name: Create release if needed and upload assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view v3.3.9 >/dev/null 2>&1; then
+            gh release create v3.3.9 \
+              --title "v3.3.9" \
+              --notes "تحديث 3.3.9 لتطبيق عروض
+
+          - إصلاح حلقة قراءة وكتابة في المزرعة كانت بتخلص حد فايربيز اليومي وبتوقف الشراء
+          - تقليل استهلاك القراءات عمومًا"
+          fi
+          gh release upload v3.3.9 app-release.apk --clobber
+          if [ -f delta-3.3.8-to-3.3.9.patch ]; then
+            gh release upload v3.3.9 delta-3.3.8-to-3.3.9.patch --clobber
+          fi
+          gh release view v3.3.9 --json url,assets \
+            --jq '{url: .url, assets: [.assets[] | {name, size, url}]}'
