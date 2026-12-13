@@ -1,0 +1,49 @@
+name: Upload 3.3.8 release assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      APK_SHA256: "5bfcfabf7377e83da2124f66603bd6d407fdfbc5e657fb91aefe77807c329630"
+      PATCH_SHA256: "a1a0af406fa9abad6f4380b5cc25c2f2c9e79b2aebd473adf6d2d10423ea637c"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reassemble and verify APK
+        run: |
+          cat apk-3.3.8.part-* > app-release.apk
+          ls -l app-release.apk
+          test "$(sha256sum app-release.apk | cut -d' ' -f1)" = "$APK_SHA256"
+          if ls delta-3.3.7-to-3.3.8.patch.part-* >/dev/null 2>&1; then
+            cat delta-3.3.7-to-3.3.8.patch.part-* > delta-3.3.7-to-3.3.8.patch
+          fi
+          if [ -f delta-3.3.7-to-3.3.8.patch ]; then
+            ls -l delta-3.3.7-to-3.3.8.patch
+            test -n "$PATCH_SHA256"
+            test "$(sha256sum delta-3.3.7-to-3.3.8.patch | cut -d' ' -f1)" = "$PATCH_SHA256"
+          fi
+
+      - name: Create release if needed and upload assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view v3.3.8 >/dev/null 2>&1; then
+            gh release create v3.3.8 \
+              --title "v3.3.8" \
+              --notes "تحديث 3.3.8 لتطبيق عروض
+
+          - إصلاح عرض المزرعة (الترعة والغيط والزرع رجعوا يظهروا)
+          - فقاعة النوم بالليل ما بقتش تظهر من الرسايل أو فتح الشات"
+          fi
+          gh release upload v3.3.8 app-release.apk --clobber
+          if [ -f delta-3.3.7-to-3.3.8.patch ]; then
+            gh release upload v3.3.8 delta-3.3.7-to-3.3.8.patch --clobber
+          fi
+          gh release view v3.3.8 --json url,assets \
+            --jq '{url: .url, assets: [.assets[] | {name, size, url}]}'
