@@ -10,8 +10,8 @@ jobs:
   upload:
     runs-on: ubuntu-latest
     env:
-      APK_SHA256: "4b0fe0ecb8d4e86bf3bc895615a5622116b0b8ee519fff13d4f6f5f0af45d615"
-      PATCH_SHA256: "6422836c0f09446528f2b237ee2e1c93f9c81e9cd030e73e44a3d986280c7679"
+      APK_SHA256: "7ced87041da120d2671d6999f9f06aac8711839babea865a415499a6de1306ea"
+      PATCH_SHA256: "143beb3c63becc4df5b02e6d3911159efc31633d0b228e2fc7a00328fa0a8ddb"
     steps:
       - uses: actions/checkout@v4
 
@@ -39,7 +39,8 @@ jobs:
               --notes "تحديث 3.4.3 لتطبيق عروض
 
           - إصلاح الضغط على نتيجة البحث: بيوديك للرسالة نفسها في الشات حتى لو قديمة جدًا
-          - نفس الإصلاح للضغط على رسالة مثبتة والرد المقتبس"
+          - نفس الإصلاح للضغط على رسالة مثبتة والرد المقتبس
+          - الرسايل الجديدة بتتحفظ على الموبايل أول بأول زي القديمة بالظبط"
           fi
           gh release upload v3.4.3 app-release.apk --clobber
           if [ -f delta-3.4.2-to-3.4.3.patch ]; then
