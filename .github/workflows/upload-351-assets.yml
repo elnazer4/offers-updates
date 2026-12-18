@@ -1,0 +1,46 @@
+name: Upload 3.5.1 release assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      APK_SHA256: "37e9f936a13e4659951e78913b19ed0c70519b46e584fcbf2708571db677396a"
+      PATCH_SHA256: "85e5a2a368b1d95ac8096581be7de9018aea77139ca91c7d1ae00a61026b1b0d"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reassemble and verify APK
+        run: |
+          cat apk-3.5.1.part-* > app-release.apk
+          ls -l app-release.apk
+          test "$(sha256sum app-release.apk | cut -d' ' -f1)" = "$APK_SHA256"
+          if ls delta-3.5.0-to-3.5.1.patch.part-* >/dev/null 2>&1; then
+            cat delta-3.5.0-to-3.5.1.patch.part-* > delta-3.5.0-to-3.5.1.patch
+          fi
+          if [ -f delta-3.5.0-to-3.5.1.patch ]; then
+            ls -l delta-3.5.0-to-3.5.1.patch
+            test -n "$PATCH_SHA256"
+            test "$(sha256sum delta-3.5.0-to-3.5.1.patch | cut -d' ' -f1)" = "$PATCH_SHA256"
+          fi
+
+      - name: Create release if needed and upload assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view v3.5.1 >/dev/null 2>&1; then
+            gh release create v3.5.1 \
+              --title "v3.5.1" \
+              --notes "تحديث 3.5.1 لتطبيق عروض: إصلاح تنزيل الرسايل القديمة، إزالة الدايناميك آيلاند، وتظبيط اختيار الشخصيات والمملكة على كل مقاسات الموبايلات"
+          fi
+          gh release upload v3.5.1 app-release.apk --clobber
+          if [ -f delta-3.5.0-to-3.5.1.patch ]; then
+            gh release upload v3.5.1 delta-3.5.0-to-3.5.1.patch --clobber
+          fi
+          gh release view v3.5.1 --json url,assets \
+            --jq '{url: .url, assets: [.assets[] | {name, size, url}]}'
