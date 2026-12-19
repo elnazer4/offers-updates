@@ -1,0 +1,46 @@
+name: Upload 3.5.2 release assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      APK_SHA256: "5f175e68461322a265e162470661ed871285319e801674d3845e2ee8098add54"
+      PATCH_SHA256: "08004ea773255242de02d971d7c843511b7b8516f5ac39b2ab9790724727925a"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reassemble and verify APK
+        run: |
+          cat apk-3.5.2.part-* > app-release.apk
+          ls -l app-release.apk
+          test "$(sha256sum app-release.apk | cut -d' ' -f1)" = "$APK_SHA256"
+          if ls delta-3.5.1-to-3.5.2.patch.part-* >/dev/null 2>&1; then
+            cat delta-3.5.1-to-3.5.2.patch.part-* > delta-3.5.1-to-3.5.2.patch
+          fi
+          if [ -f delta-3.5.1-to-3.5.2.patch ]; then
+            ls -l delta-3.5.1-to-3.5.2.patch
+            test -n "$PATCH_SHA256"
+            test "$(sha256sum delta-3.5.1-to-3.5.2.patch | cut -d' ' -f1)" = "$PATCH_SHA256"
+          fi
+
+      - name: Create release if needed and upload assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view v3.5.2 >/dev/null 2>&1; then
+            gh release create v3.5.2 \
+              --title "v3.5.2" \
+              --notes "تحديث 3.5.2 لتطبيق عروض: رجوع لنسخة 3.4.0 مع حماية بيانات المزرعة"
+          fi
+          gh release upload v3.5.2 app-release.apk --clobber
+          if [ -f delta-3.5.1-to-3.5.2.patch ]; then
+            gh release upload v3.5.2 delta-3.5.1-to-3.5.2.patch --clobber
+          fi
+          gh release view v3.5.2 --json url,assets \
+            --jq '{url: .url, assets: [.assets[] | {name, size, url}]}'
