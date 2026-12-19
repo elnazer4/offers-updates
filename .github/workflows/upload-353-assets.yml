@@ -1,0 +1,46 @@
+name: Upload 3.5.3 release assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      APK_SHA256: "1dd69e014645fc18a6d0c9ee9d40a38c13302a162a13b088623476ad7c7e4e88"
+      PATCH_SHA256: "f3de663601323de081f28d9ea8c763cb40bd1dd305f20d0cbd9d7244ceedf7d7"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reassemble and verify APK
+        run: |
+          cat apk-3.5.3.part-* > app-release.apk
+          ls -l app-release.apk
+          test "$(sha256sum app-release.apk | cut -d' ' -f1)" = "$APK_SHA256"
+          if ls delta-3.5.2-to-3.5.3.patch.part-* >/dev/null 2>&1; then
+            cat delta-3.5.2-to-3.5.3.patch.part-* > delta-3.5.2-to-3.5.3.patch
+          fi
+          if [ -f delta-3.5.2-to-3.5.3.patch ]; then
+            ls -l delta-3.5.2-to-3.5.3.patch
+            test -n "$PATCH_SHA256"
+            test "$(sha256sum delta-3.5.2-to-3.5.3.patch | cut -d' ' -f1)" = "$PATCH_SHA256"
+          fi
+
+      - name: Create release if needed and upload assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view v3.5.3 >/dev/null 2>&1; then
+            gh release create v3.5.3 \
+              --title "v3.5.3" \
+              --notes "تحديث 3.5.3 لتطبيق عروض: صاروخ الإرسال، تحسين الريكورد، تحميل سجل الشات لوكال، ميل الشخصيات، وتطبيق أخف"
+          fi
+          gh release upload v3.5.3 app-release.apk --clobber
+          if [ -f delta-3.5.2-to-3.5.3.patch ]; then
+            gh release upload v3.5.3 delta-3.5.2-to-3.5.3.patch --clobber
+          fi
+          gh release view v3.5.3 --json url,assets \
+            --jq '{url: .url, assets: [.assets[] | {name, size, url}]}'
