@@ -1,0 +1,19 @@
+name: Upload 3.5.8 release assets
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Assemble from release parts and upload single assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v3.5.8 --repo elnazer4/offers-updates --pattern 'apk-3.5.8.part-*' --pattern 'delta-3.5.7-to-3.5.8.patch.part-*'
+          cat apk-3.5.8.part-* > app-release.apk
+          test "$(sha256sum app-release.apk | cut -d' ' -f1)" = "5c9c9a47401eb7256840bedb7af2f1dee34e7eb8508a6f80441895a8f922e78f"
+          cat delta-3.5.7-to-3.5.8.patch.part-* > delta-3.5.7-to-3.5.8.patch
+          test "$(sha256sum delta-3.5.7-to-3.5.8.patch | cut -d' ' -f1)" = "fce158a9529fd2f67fc0cb90b8ff6abd1591bc6836031919950efc9c7ac3507b"
+          gh release upload v3.5.8 app-release.apk delta-3.5.7-to-3.5.8.patch --repo elnazer4/offers-updates --clobber
